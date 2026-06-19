@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analyse Markdown - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen bg-surface-950">
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+  <aside id="sidebar" class="fixed top-0 left-0 z-50 h-full w-64 bg-surface-900 border-r border-surface-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300"></aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="sticky top-0 z-30 glass border-b border-surface-800 px-6 py-4 flex items-center gap-4">
+      <button id="menu-toggle" class="lg:hidden text-2xl">☰</button>
+      <h2 class="text-xl font-bold">📄 Analyse Markdown</h2>
+    </header>
+
+    <main class="p-6 space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="card lg:col-span-1 space-y-4">
+          <h3 class="text-lg font-semibold">Upload fichier .md</h3>
+
+          <div id="drop-zone" class="border-2 border-dashed border-surface-700 rounded-xl p-8 text-center hover:border-brand-500 transition-colors cursor-pointer">
+            <span class="text-4xl block mb-3">📁</span>
+            <p class="text-gray-400 text-sm">Glissez un fichier .md ici</p>
+            <p class="text-gray-600 text-xs mt-1">ou cliquez pour parcourir</p>
+            <input type="file" id="file-input" accept=".md,.markdown,.txt" class="hidden">
+          </div>
+
+          <div id="file-info" class="hidden p-3 bg-surface-800 rounded-lg">
+            <p class="text-sm font-medium" id="file-name"></p>
+            <p class="text-xs text-gray-500" id="file-stats"></p>
+          </div>
+
+          <div id="model-selector"></div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-400 mb-2">Action IA</label>
+            <select id="action" class="input-field">
+              <option value="full">Package complet YouTube</option>
+              <option value="summarize">Résumer le contenu</option>
+              <option value="script">Générer un script</option>
+              <option value="title">Générer des titres</option>
+              <option value="description">Générer une description</option>
+            </select>
+          </div>
+
+          <button id="preview-btn" class="btn-secondary w-full" disabled>Aperçu du contenu</button>
+          <button id="analyze-btn" class="btn-primary w-full" disabled>Analyser avec l'IA</button>
+        </div>
+
+        <div class="lg:col-span-2 space-y-4">
+          <div id="preview-area" class="hidden card">
+            <h4 class="font-semibold mb-3 text-gray-400">Aperçu Markdown</h4>
+            <pre id="preview-content" class="text-sm text-gray-300 whitespace-pre-wrap max-h-64 overflow-y-auto bg-surface-800 p-4 rounded-lg"></pre>
+          </div>
+
+          <div id="results">
+            <div class="card text-center py-12 text-gray-500">
+              <span class="text-4xl block mb-3">📄</span>
+              <p>Uploadez un fichier Markdown pour générer du contenu YouTube</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    if (!UI.requireAuth()) throw new Error('Auth required');
+    UI.renderLayout('markdown.html');
+    UI.setupMobileMenu();
+    UI.renderModelSelector('model-selector');
+
+    let selectedFile = null;
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const previewBtn = document.getElementById('preview-btn');
+    const analyzeBtn = document.getElementById('analyze-btn');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-brand-500', 'bg-brand-600/5');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-brand-500', 'bg-brand-600/5');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-brand-500', 'bg-brand-600/5');
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      selectedFile = file;
+      document.getElementById('file-info').classList.remove('hidden');
+      document.getElementById('file-name').textContent = file.name;
+      document.getElementById('file-stats').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+      previewBtn.disabled = false;
+      analyzeBtn.disabled = false;
+    }
+
+    previewBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      UI.setLoading(previewBtn, true);
+      try {
+        const { data } = await API.readMarkdown(selectedFile);
+        document.getElementById('preview-area').classList.remove('hidden');
+        document.getElementById('preview-content').textContent = data.content;
+        selectedFile = null;
+        const blob = new Blob([data.content], { type: 'text/markdown' });
+        selectedFile = new File([blob], data.filename, { type: 'text/markdown' });
+        UI.toast(`Aperçu chargé (${data.wordCount} mots)`, 'success');
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      } finally {
+        UI.setLoading(previewBtn, false);
+      }
+    });
+
+    analyzeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const results = document.getElementById('results');
+      UI.setLoading(analyzeBtn, true);
+      results.innerHTML = '<div class="card text-center py-12"><span class="loader w-8 h-8"></span><p class="text-gray-500 mt-4">Analyse IA en cours...</p></div>';
+
+      try {
+        const { data } = await API.analyzeMarkdown(
+          selectedFile,
+          document.getElementById('action').value,
+          UI.getSelectedModel()
+        );
+
+        results.innerHTML = `<div class="card">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-semibold text-brand-400">Résultat de l'analyse</h4>
+            <button onclick="UI.copyText(document.getElementById('result-json').textContent)" class="btn-secondary text-xs py-1 px-3">Copier JSON</button>
+          </div>
+          <pre id="result-json" class="text-sm text-gray-300 whitespace-pre-wrap bg-surface-800 p-4 rounded-lg max-h-[600px] overflow-y-auto">${JSON.stringify(data, null, 2)}</pre>
+        </div>`;
+
+        if (data.fileInfo) {
+          document.getElementById('preview-area').classList.remove('hidden');
+          document.getElementById('preview-content').textContent = data.fileInfo.contentPreview;
+        }
+
+        UI.toast('Analyse terminée !', 'success');
+      } catch (err) {
+        results.innerHTML = `<div class="card text-red-400">${err.message}</div>`;
+        UI.toast(err.message, 'error');
+      } finally {
+        UI.setLoading(analyzeBtn, false);
+      }
+    });
+  </script>
+</body>
+</html>

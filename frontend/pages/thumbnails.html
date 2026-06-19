@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Idées de Miniatures - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen bg-surface-950">
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+  <aside id="sidebar" class="fixed top-0 left-0 z-50 h-full w-64 bg-surface-900 border-r border-surface-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300"></aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="sticky top-0 z-30 glass border-b border-surface-800 px-6 py-4 flex items-center gap-4">
+      <button id="menu-toggle" class="lg:hidden text-2xl">☰</button>
+      <h2 class="text-xl font-bold">🖼️ Idées de Miniatures</h2>
+    </header>
+
+    <main class="p-6 space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="card lg:col-span-1">
+          <h3 class="text-lg font-semibold mb-4">Paramètres</h3>
+          <form id="generate-form" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-400 mb-2">Sujet de la vidéo</label>
+              <textarea id="subject" class="input-field h-24 resize-none" placeholder="Ex: Réaction à la dernière keynote Apple" required></textarea>
+            </div>
+            <div id="model-selector"></div>
+            <button type="submit" id="generate-btn" class="btn-primary w-full">Générer 10 idées</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-2">
+          <div id="results" class="grid sm:grid-cols-2 gap-4">
+            <div class="card text-center py-12 text-gray-500 sm:col-span-2">
+              <span class="text-4xl block mb-3">🖼️</span>
+              <p>10 concepts de miniatures à fort CTR</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    if (!UI.requireAuth()) throw new Error('Auth required');
+    UI.renderLayout('thumbnails.html');
+    UI.setupMobileMenu();
+    UI.renderModelSelector('model-selector');
+
+    document.getElementById('generate-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('generate-btn');
+      const results = document.getElementById('results');
+
+      UI.setLoading(btn, true);
+      results.innerHTML = '<div class="card text-center py-12 sm:col-span-2"><span class="loader w-8 h-8"></span></div>';
+
+      try {
+        const { data } = await API.generateThumbnails(
+          document.getElementById('subject').value.trim(),
+          UI.getSelectedModel()
+        );
+
+        const ideas = data.ideas || [];
+
+        results.innerHTML = ideas.map((idea, i) => `
+          <div class="card-hover">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-gray-500">Concept #${i + 1}</span>
+              ${idea.ctrPotential ? `<span class="badge-green">CTR ${idea.ctrPotential}%</span>` : ''}
+            </div>
+            <h4 class="font-bold text-lg mb-2">${idea.textOverlay || 'Miniature'}</h4>
+            <p class="text-sm text-gray-400 mb-3">${idea.concept}</p>
+            ${idea.style ? `<p class="text-xs text-gray-500 mb-3">Style: ${idea.style}</p>` : ''}
+            ${idea.colors?.length ? `
+              <div class="flex gap-2 mt-3">
+                ${idea.colors.map(c => `<div class="w-8 h-8 rounded-lg border border-surface-700" style="background:${c}" title="${c}"></div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+
+        UI.toast(`${ideas.length} idées générées !`, 'success');
+      } catch (err) {
+        results.innerHTML = `<div class="card text-red-400 sm:col-span-2">${err.message}</div>`;
+        UI.toast(err.message, 'error');
+      } finally {
+        UI.setLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

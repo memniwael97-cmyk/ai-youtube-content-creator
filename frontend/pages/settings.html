@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paramètres - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen bg-surface-950">
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+  <aside id="sidebar" class="fixed top-0 left-0 z-50 h-full w-64 bg-surface-900 border-r border-surface-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300"></aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="sticky top-0 z-30 glass border-b border-surface-800 px-6 py-4 flex items-center gap-4">
+      <button id="menu-toggle" class="lg:hidden text-2xl">☰</button>
+      <h2 class="text-xl font-bold">⚙️ Paramètres</h2>
+    </header>
+
+    <main class="p-6 max-w-2xl space-y-6">
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Profil</h3>
+        <form id="profile-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-400 mb-2">Nom</label>
+            <input type="text" id="name" class="input-field">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-400 mb-2">Email</label>
+            <input type="email" id="email" class="input-field" disabled>
+          </div>
+          <button type="submit" class="btn-primary">Sauvegarder</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Modèle IA par défaut</h3>
+        <div id="model-selector"></div>
+        <button id="save-model-btn" class="btn-primary mt-4">Enregistrer le modèle</button>
+      </div>
+
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Modèles disponibles</h3>
+        <div id="models-list" class="space-y-2">
+          <p class="text-gray-500 text-sm">Chargement...</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Compte</h3>
+        <p class="text-gray-400 text-sm mb-4">Générations totales: <span id="gen-count" class="text-brand-400 font-bold">-</span></p>
+        <button onclick="UI.logout()" class="btn-secondary text-red-400 border-red-500/30 hover:bg-red-500/10">Se déconnecter</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    if (!UI.requireAuth()) throw new Error('Auth required');
+    UI.renderLayout('settings.html');
+    UI.setupMobileMenu();
+
+    async function loadSettings() {
+      try {
+        const [profile, modelsData] = await Promise.all([
+          API.getProfile(),
+          API.getModels(),
+        ]);
+
+        const user = profile.user;
+        document.getElementById('name').value = user.name;
+        document.getElementById('email').value = user.email;
+        document.getElementById('gen-count').textContent = user.generationCount || 0;
+
+        const modelContainer = document.getElementById('model-selector');
+        modelContainer.innerHTML = `
+          <select id="ai-model" class="input-field">
+            ${Object.entries(modelsData.models).map(([id, info]) =>
+              `<option value="${id}" ${id === user.preferredModel ? 'selected' : ''}>${info.provider} - ${info.name}</option>`
+            ).join('')}
+          </select>
+        `;
+
+        document.getElementById('models-list').innerHTML = Object.entries(modelsData.models).map(([id, info]) => `
+          <div class="flex items-center justify-between p-3 bg-surface-800/50 rounded-lg">
+            <div>
+              <p class="text-sm font-medium">${info.name}</p>
+              <p class="text-xs text-gray-500">${info.provider}</p>
+            </div>
+            <code class="text-xs text-gray-600">${id}</code>
+          </div>
+        `).join('');
+
+        if (!modelsData.configured) {
+          UI.toast('Clé OpenRouter non configurée sur le serveur', 'error');
+        }
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { user } = await API.updateSettings({ name: document.getElementById('name').value });
+        API.setUser(user);
+        UI.toast('Profil mis à jour !', 'success');
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('save-model-btn').addEventListener('click', async () => {
+      try {
+        const model = document.getElementById('ai-model').value;
+        const { user } = await API.updateSettings({ preferredModel: model });
+        API.setUser(user);
+        UI.toast('Modèle par défaut enregistré !', 'success');
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    });
+
+    loadSettings();
+  </script>
+</body>
+</html>

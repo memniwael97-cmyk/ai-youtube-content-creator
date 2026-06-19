@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Générateur de Scripts - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen bg-surface-950">
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+  <aside id="sidebar" class="fixed top-0 left-0 z-50 h-full w-64 bg-surface-900 border-r border-surface-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300"></aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="sticky top-0 z-30 glass border-b border-surface-800 px-6 py-4 flex items-center gap-4">
+      <button id="menu-toggle" class="lg:hidden text-2xl">☰</button>
+      <h2 class="text-xl font-bold">📝 Générateur de Scripts</h2>
+    </header>
+
+    <main class="p-6 space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="card lg:col-span-1">
+          <h3 class="text-lg font-semibold mb-4">Paramètres</h3>
+          <form id="generate-form" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-400 mb-2">Sujet de la vidéo</label>
+              <textarea id="subject" class="input-field h-24 resize-none" placeholder="Ex: Les 10 erreurs des débutants sur YouTube" required></textarea>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-400 mb-2">Durée (minutes)</label>
+              <select id="duration" class="input-field">
+                <option value="5">5 minutes</option>
+                <option value="10" selected>10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+              </select>
+            </div>
+            <div id="model-selector"></div>
+            <button type="submit" id="generate-btn" class="btn-primary w-full">Générer le script</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-2" id="results">
+          <div class="card text-center py-12 text-gray-500">
+            <span class="text-4xl block mb-3">📝</span>
+            <p>Générez un script complet avec hook, intro, corps et CTA</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    if (!UI.requireAuth()) throw new Error('Auth required');
+    UI.renderLayout('script.html');
+    UI.setupMobileMenu();
+    UI.renderModelSelector('model-selector');
+
+    document.getElementById('generate-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('generate-btn');
+      const results = document.getElementById('results');
+
+      UI.setLoading(btn, true);
+      results.innerHTML = '<div class="card text-center py-12"><span class="loader w-8 h-8"></span><p class="text-gray-500 mt-4">Écriture du script...</p></div>';
+
+      try {
+        const { data } = await API.generateScript(
+          document.getElementById('subject').value.trim(),
+          parseInt(document.getElementById('duration').value),
+          UI.getSelectedModel()
+        );
+
+        let html = '';
+
+        if (data.hook) {
+          html += `<div class="card mb-4 border-l-4 border-brand-500">
+            <h4 class="font-semibold text-brand-400 mb-2">🪝 Hook</h4>
+            <p class="text-gray-300 leading-relaxed">${data.hook}</p>
+            <button onclick="UI.copyText(\`${data.hook.replace(/`/g, '')}\`)" class="btn-secondary text-xs mt-3 py-1 px-3">Copier</button>
+          </div>`;
+        }
+
+        if (data.introduction) {
+          html += `<div class="card mb-4">
+            <h4 class="font-semibold text-blue-400 mb-2">👋 Introduction</h4>
+            <p class="text-gray-300 leading-relaxed whitespace-pre-wrap">${data.introduction}</p>
+          </div>`;
+        }
+
+        if (data.body?.length) {
+          html += data.body.map((section, i) => `
+            <div class="card mb-4">
+              <div class="flex items-center justify-between mb-2">
+                <h4 class="font-semibold text-green-400">📌 ${section.section || `Section ${i + 1}`}</h4>
+                ${section.duration ? `<span class="badge-blue">${section.duration}</span>` : ''}
+              </div>
+              <p class="text-gray-300 leading-relaxed whitespace-pre-wrap">${section.content}</p>
+            </div>
+          `).join('');
+        }
+
+        if (data.conclusion) {
+          html += `<div class="card mb-4">
+            <h4 class="font-semibold text-purple-400 mb-2">🏁 Conclusion</h4>
+            <p class="text-gray-300 leading-relaxed whitespace-pre-wrap">${data.conclusion}</p>
+          </div>`;
+        }
+
+        if (data.callToAction) {
+          html += `<div class="card border-l-4 border-orange-500">
+            <h4 class="font-semibold text-orange-400 mb-2">📢 Call To Action</h4>
+            <p class="text-gray-300 leading-relaxed">${data.callToAction}</p>
+          </div>`;
+        }
+
+        if (data.raw) {
+          html = `<div class="card"><pre class="whitespace-pre-wrap text-gray-300">${data.raw}</pre></div>`;
+        }
+
+        results.innerHTML = html || '<div class="card text-gray-500">Aucun contenu généré.</div>';
+        UI.toast('Script généré avec succès !', 'success');
+      } catch (err) {
+        results.innerHTML = `<div class="card text-red-400">${err.message}</div>`;
+        UI.toast(err.message, 'error');
+      } finally {
+        UI.setLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

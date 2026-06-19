@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inscription - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen flex items-center justify-center bg-surface-950">
+  <div class="absolute inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-600/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <div class="w-full max-w-md px-6 animate-fade-in relative z-10">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 bg-brand-600 rounded-2xl text-3xl mb-4 shadow-lg shadow-brand-600/30">▶</div>
+      <h1 class="text-2xl font-bold gradient-text">Créer un compte</h1>
+      <p class="text-gray-500 mt-2">Rejoignez des milliers de créateurs YouTube</p>
+    </div>
+
+    <div class="card glass">
+      <form id="register-form" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-400 mb-2">Nom</label>
+          <input type="text" id="name" class="input-field" placeholder="Votre nom" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-400 mb-2">Email</label>
+          <input type="email" id="email" class="input-field" placeholder="votre@email.com" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-400 mb-2">Mot de passe</label>
+          <input type="password" id="password" class="input-field" placeholder="Min. 6 caractères" minlength="6" required>
+        </div>
+        <div id="error-msg" class="hidden text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg p-3"></div>
+        <button type="submit" id="submit-btn" class="btn-primary w-full">Créer mon compte</button>
+      </form>
+      <p class="text-center text-gray-500 text-sm mt-6">
+        Déjà un compte ?
+        <a href="login.html" class="text-brand-400 hover:text-brand-300 font-medium">Se connecter</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    UI.redirectIfAuth();
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      const errorMsg = document.getElementById('error-msg');
+      errorMsg.classList.add('hidden');
+
+      UI.setLoading(btn, true);
+      try {
+        const data = await API.register(
+          document.getElementById('name').value,
+          document.getElementById('email').value,
+          document.getElementById('password').value
+        );
+        API.setToken(data.token);
+        API.setUser(data.user);
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        errorMsg.textContent = err.message;
+        errorMsg.classList.remove('hidden');
+      } finally {
+        UI.setLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

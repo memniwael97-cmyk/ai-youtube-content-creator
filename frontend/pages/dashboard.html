@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - AI YouTube Content Creator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="min-h-screen bg-surface-950">
+  <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+  <aside id="sidebar" class="fixed top-0 left-0 z-50 h-full w-64 bg-surface-900 border-r border-surface-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300"></aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="sticky top-0 z-30 glass border-b border-surface-800 px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <button id="menu-toggle" class="lg:hidden text-2xl">☰</button>
+        <h2 class="text-xl font-bold">Dashboard</h2>
+      </div>
+      <span class="badge-green">● En ligne</span>
+    </header>
+
+    <main class="p-6 space-y-6">
+      <!-- Stats -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="stat-card">
+          <p class="text-gray-500 text-sm">Total Générations</p>
+          <p id="stat-total" class="text-3xl font-bold gradient-text">-</p>
+        </div>
+        <div class="stat-card">
+          <p class="text-gray-500 text-sm">Titres générés</p>
+          <p id="stat-titles" class="text-3xl font-bold text-blue-400">-</p>
+        </div>
+        <div class="stat-card">
+          <p class="text-gray-500 text-sm">Scripts générés</p>
+          <p id="stat-scripts" class="text-3xl font-bold text-green-400">-</p>
+        </div>
+        <div class="stat-card">
+          <p class="text-gray-500 text-sm">Modèle favori</p>
+          <p id="stat-model" class="text-lg font-bold text-orange-400 truncate">-</p>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Actions rapides</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <a href="titles.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">🎯</span>
+            <span class="text-sm">Titres</span>
+          </a>
+          <a href="script.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">📝</span>
+            <span class="text-sm">Scripts</span>
+          </a>
+          <a href="description.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">📋</span>
+            <span class="text-sm">Descriptions</span>
+          </a>
+          <a href="thumbnails.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">🖼️</span>
+            <span class="text-sm">Miniatures</span>
+          </a>
+          <a href="markdown.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">📄</span>
+            <span class="text-sm">Markdown</span>
+          </a>
+          <a href="settings.html" class="card-hover text-center p-4 cursor-pointer">
+            <span class="text-2xl block mb-2">⚙️</span>
+            <span class="text-sm">Paramètres</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Recent History -->
+      <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Historique récent</h3>
+        <div id="history-list" class="space-y-3">
+          <p class="text-gray-500 text-sm">Chargement...</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    if (!UI.requireAuth()) throw new Error('Auth required');
+    UI.renderLayout('dashboard.html');
+    UI.setupMobileMenu();
+
+    async function loadDashboard() {
+      try {
+        const { dashboard } = await API.getDashboard();
+
+        document.getElementById('stat-total').textContent = dashboard.totalGenerations;
+        document.getElementById('stat-titles').textContent = dashboard.statsByType.title || 0;
+        document.getElementById('stat-scripts').textContent = dashboard.statsByType.script || 0;
+
+        const topModel = dashboard.modelUsage[0];
+        document.getElementById('stat-model').textContent = topModel
+          ? topModel.model.split('/').pop()
+          : 'Aucun';
+
+        const historyList = document.getElementById('history-list');
+        if (dashboard.recentGenerations.length === 0) {
+          historyList.innerHTML = '<p class="text-gray-500 text-sm">Aucune génération pour le moment. Commencez à créer !</p>';
+          return;
+        }
+
+        const typeLabels = {
+          title: '🎯 Titres', script: '📝 Script', description: '📋 Description',
+          thumbnail: '🖼️ Miniature', markdown: '📄 Markdown', hook: '🪝 Hook', 'video-plan': '📑 Plan',
+        };
+
+        historyList.innerHTML = dashboard.recentGenerations.map((gen) => `
+          <div class="flex items-center justify-between p-3 bg-surface-800/50 rounded-lg hover:bg-surface-800 transition-colors">
+            <div class="flex items-center gap-3">
+              <span class="text-lg">${typeLabels[gen.type]?.split(' ')[0] || '📄'}</span>
+              <div>
+                <p class="text-sm font-medium">${typeLabels[gen.type] || gen.type}</p>
+                <p class="text-xs text-gray-500">${gen.input?.subject || gen.input?.filename || 'Génération'}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-gray-500">${UI.formatDate(gen.createdAt)}</p>
+              <p class="text-xs text-brand-400">${gen.model?.split('/').pop()}</p>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
